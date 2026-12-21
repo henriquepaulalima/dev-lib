@@ -1,5 +1,4 @@
-import { Model } from 'mongoose';
-import { StoredEntryDocument } from '../storage/schemas/stored-entry.schema';
+import type { EntryStore } from '../storage/entry-store';
 import { CatalogService } from './catalog.service';
 
 describe('CatalogService', () => {
@@ -26,15 +25,8 @@ describe('CatalogService', () => {
     tags: ['realtime']
   };
 
-  function createService(components: unknown[] = [dialog], features: unknown[] = [websocket]) {
-    const model = (documents: unknown[]) => {
-      const exec = jest.fn().mockResolvedValue(documents);
-      const find = jest.fn().mockReturnValue({ select: () => ({ lean: () => ({ exec }) }) });
-      return { find } as unknown as Model<StoredEntryDocument>;
-    };
-    const componentModel = model(components);
-    const featureModel = model(features);
-    return { service: new CatalogService(componentModel, featureModel), componentModel, featureModel };
+  function createService() {
+    return { service: new CatalogService({ entries: [dialog, websocket] } as unknown as EntryStore) };
   }
 
   it('maps component variants to nested catalog subcomponents', async () => {
@@ -66,17 +58,6 @@ describe('CatalogService', () => {
 
     expect((await service.search('dialog dialog dialog dialog dialog missing')).map((entry) => entry.slug))
       .toEqual(['accessible-dialog']);
-  });
-
-  it('reads the catalog from MongoDB once', async () => {
-    const { service, componentModel, featureModel } = createService();
-
-    await service.search('dialog');
-    await service.search('', 'feature');
-    await service.findBySlug('websocket');
-
-    expect(componentModel.find).toHaveBeenCalledTimes(1);
-    expect(featureModel.find).toHaveBeenCalledTimes(1);
   });
 
   it('rejects unknown slugs', async () => {

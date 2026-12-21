@@ -1,6 +1,6 @@
 # Adding an entry
 
-Runtime content is authored as JSON under `db/`. Each direct subdirectory represents its MongoDB collection, and every `*.data.json` file inside it contributes documents to that collection.
+Runtime content is authored as JSON under `db/`. Each direct subdirectory represents a collection, and every `*.data.json` file inside it contributes documents to that collection.
 
 Current collections:
 
@@ -150,13 +150,7 @@ Author real sections from installation and first connection through basic reads/
 
 ## Load changes
 
-Start or restart the database stack:
-
-```bash
-npm run start:dev:db --workspace server
-```
-
-The seed service clears only the collections represented by `db/` subdirectories, then imports every matching data file. Removing an entry from JSON therefore removes it from the managed MongoDB collection on the next seed run.
+Restart the server. It reads every `*.data.json` file in `db/` at startup, so removing an entry from JSON removes it from the API.
 
 ## Authoring checklist
 

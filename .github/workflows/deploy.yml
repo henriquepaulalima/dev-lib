@@ -53,7 +53,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Includes the check that every db/ seed entry matches the schema.
+      # Includes the check that every db/ entry matches the schema.
       - name: Test API
         run: npm test --workspace server
 

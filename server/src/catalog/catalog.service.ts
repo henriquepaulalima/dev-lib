@@ -1,12 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import {
-  COMPONENT_MODEL,
-  EntryType,
-  FEATURE_MODEL,
-  StoredEntryDocument
-} from '../storage/schemas/stored-entry.schema';
+import { EntryStore } from '../storage/entry-store';
+import type { EntryType, StoredEntry } from '../storage/schemas/stored-entry.schema';
 
 export interface CatalogSummary {
   slug: string;
@@ -24,29 +18,21 @@ export interface CatalogSubcomponentSummary {
   tags: string[];
 }
 
-type CatalogDocument = Omit<CatalogSummary, 'subcomponents'> & {
-  component?: { variants?: CatalogSubcomponentSummary[] };
-};
-
 const MAX_SEARCH_TERMS = 5;
 
 @Injectable()
 export class CatalogService {
-  // The catalog only changes when the server seeds MongoDB on startup, so it is read once per process.
-  private entries: Promise<CatalogSummary[]> | null = null;
+  private readonly entries: CatalogSummary[];
 
-  constructor(
-    @InjectModel(COMPONENT_MODEL)
-    private readonly componentModel: Model<StoredEntryDocument>,
-    @InjectModel(FEATURE_MODEL)
-    private readonly featureModel: Model<StoredEntryDocument>
-  ) {}
+  constructor(store: EntryStore) {
+    this.entries = store.entries.map((entry) => this.toSummary(entry));
+  }
 
   async search(query = '', type?: string): Promise<CatalogSummary[]> {
     const normalizedQuery = query.trim().slice(0, 100);
     const terms = normalizedQuery.split(/\s+/).filter(Boolean).slice(0, MAX_SEARCH_TERMS)
       .map((term) => term.toLocaleLowerCase());
-    const entries = (await this.loadEntries())
+    const entries = this.entries
       .filter((entry) => type !== 'component' && type !== 'feature' || entry.type === type)
       .filter((entry) => terms.every((term) => this.searchableText(entry).some((text) => text.includes(term))));
 
@@ -55,27 +41,10 @@ export class CatalogService {
   }
 
   async findBySlug(slug: string): Promise<CatalogSummary> {
-    const entry = (await this.loadEntries()).find((candidate) => candidate.slug === slug);
+    const entry = this.entries.find((candidate) => candidate.slug === slug);
 
     if (!entry) throw new NotFoundException(`Catalog entry "${slug}" was not found.`);
     return entry;
-  }
-
-  private loadEntries(): Promise<CatalogSummary[]> {
-    if (!this.entries) {
-      const entries = Promise.all([
-        this.componentModel.find()
-          .select('-_id slug type title summary tags component.variants.slug component.variants.title component.variants.summary component.variants.tags')
-          .lean<CatalogDocument[]>()
-          .exec(),
-        this.featureModel.find().select('-_id slug type title summary tags').lean<CatalogDocument[]>().exec()
-      ]).then((results) => results.flat().map((document) => this.toSummary(document)));
-      entries.catch(() => {
-        this.entries = null;
-      });
-      this.entries = entries;
-    }
-    return this.entries;
   }
 
   private searchableText(entry: CatalogSummary): string[] {
@@ -100,7 +69,19 @@ export class CatalogService {
     return 1;
   }
 
-  private toSummary({ component, ...entry }: CatalogDocument): CatalogSummary {
-    return { ...entry, subcomponents: component?.variants ?? [] };
+  private toSummary({ slug, type, title, summary, tags, component }: StoredEntry): CatalogSummary {
+    return {
+      slug,
+      type,
+      title,
+      summary,
+      tags,
+      subcomponents: (component?.variants ?? []).map((variant) => ({
+        slug: variant.slug,
+        title: variant.title,
+        summary: variant.summary,
+        tags: variant.tags
+      }))
+    };
   }
 }

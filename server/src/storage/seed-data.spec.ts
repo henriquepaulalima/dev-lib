@@ -3,8 +3,7 @@ import { join } from 'node:path';
 import { model } from 'mongoose';
 import { StoredEntrySchema } from './schemas/stored-entry.schema';
 
-// The server seeds MongoDB from /db on every start and refuses to start if seeding fails,
-// so every entry is checked here before it can reach a deployment.
+// The server serves /db as it is, so every entry is checked against the schema here before it can reach a deployment.
 const dbRoot = join(__dirname, '../../../db');
 const SeedEntry = model('SeedEntry', StoredEntrySchema);
 const collections = readdirSync(dbRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
