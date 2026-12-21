@@ -18,16 +18,14 @@ The client Dockerfile accepts a `BUILD_CONFIGURATION` build argument. It default
 
 Nest loads one runtime file according to `NODE_ENV`:
 
-- `server/.env.development` points to MongoDB on `localhost:27017` and permits the local Angular client.
-- `server/.env.production` contains placeholders for the deployed MongoDB connection and client origin.
+- `server/.env.development` permits the local Angular client.
+- `server/.env.production` contains a placeholder for the deployed client origin.
 
-Deployment environment variables override values loaded from the files. Prefer setting the production MongoDB connection as a platform secret rather than committing real credentials.
+Deployment environment variables override values loaded from the files.
 
 Server development commands:
 
-- `npm run start:dev:db --workspace server` starts MongoDB and imports the repository data from `db/`.
 - `npm run start:dev --workspace server` starts the local watch server.
-- `npm run start:dev:all --workspace server` starts MongoDB and the containerized server together.
 - `npm run start:prod --workspace server` starts the compiled server with the production environment.
 
 Required server variables:
@@ -35,13 +33,10 @@ Required server variables:
 | Variable | Purpose |
 | --- | --- |
 | `PORT` | API listening port |
-| `MONGODB_URI` | MongoDB connection string |
 | `CLIENT_ORIGIN` | Comma-separated origins allowed by CORS |
 
-The API allows 120 requests per minute per address (the health check is exempt), identifying visitors by the `X-Real-IP` header Railway's edge sets, and lets clients cache catalog and library responses for five minutes. Catalog and library content is read from MongoDB once per process, because it only changes when the server seeds the database on startup.
+The API allows 120 requests per minute per address (the health check is exempt), identifying visitors by the `X-Real-IP` header Railway's edge sets, and lets clients cache catalog and library responses for five minutes. Catalog and library content is read from `db/` once at startup.
 
 ## Deployments
 
-Vercel builds and serves only the Angular client. The server container seeds MongoDB from `/db` every time it starts, before the API accepts requests. Keep `MONGODB_URI` configured as a secret on the server deployment platform (Railway in the current production setup), not only in Vercel. The seed replaces each MongoDB collection represented by a direct subdirectory of `/db`; collections not represented there are left untouched.
-
-The server's database user needs permission to delete and insert documents in the managed collections. A server deployment fails to start if the seed operation fails.
+Vercel builds and serves only the Angular client. The server image includes `/db` and needs no database, so it opens no outbound connections while idle and Railway Serverless can put it to sleep. The server fails to start if a data file is missing or malformed.

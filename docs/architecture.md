@@ -12,9 +12,7 @@ Angular client
   ├─ GET /api/catalog/:slug      → one metadata projection
   └─ GET /api/library/:slug      → detailed content projection
                                       │
-                          component + feature collections
-                                      │
-                                   MongoDB
+                       db/component + db/feature (JSON, in memory)
 ```
 
 The details page joins catalog metadata and library content in the browser. The API never leaks full library content through the search route.
@@ -31,19 +29,19 @@ The details page joins catalog metadata and library content in the browser. The 
 
 - `catalog/` owns titles, summaries, tags, types, and search.
 - `library/` owns explanations, code snippets, dependencies, and implementation concepts.
-- `storage/` maps the repository-backed `component` and `feature` collections.
-- `db/` at the repository root is the data authoring source. The seed container imports it before the API starts.
+- `storage/` loads the `component` and `feature` collections from `db/` into memory at startup.
+- `db/` at the repository root is the data authoring source. It ships inside the server image.
 - `health.controller.ts` is operational only and contains no library behavior.
 
 Catalog and library modules may share primitive types, but neither should call the other's routes or return the other's document shape.
 
 ## Data ownership
 
-MongoDB contains one collection per subdirectory in `db/`. The initial collections are:
+`db/` contains one subdirectory per collection. The collections are:
 
 - `component` — frontend pieces and their documentation.
 - `feature` — backend concepts and their documentation.
 
 Each stored document contains both searchable metadata and detailed content. The API preserves separation by projecting only metadata from catalog routes and only implementation content from library routes.
 
-The `slug` is the stable identifier and must be unique across all managed collections. Every local database start clears each managed collection and imports all of its `*.data.json` files, making repository data the source of truth.
+The `slug` is the stable identifier and must be unique across all managed collections. The server reads every `*.data.json` file once at startup, so content changes take effect on the next start or deployment.
